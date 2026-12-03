@@ -29,20 +29,35 @@ compartments, memories, Historian or execute threshold. This plugin adds:
 
 ## Install
 
-Add the package to `plugins` in your OpenCode config (`~/.config/opencode/opencode.json` on macOS and Linux,
-`%USERPROFILE%\.config\opencode\opencode.json` on Windows), next to Magic Context:
+**1. Add the plugin**, with either option:
 
-```jsonc
-{
-  "plugins": [
-    "@cortexkit/opencode-magic-context@latest",
-    "opencode-magic-context-gui"
-  ]
-}
-```
+- **Terminal** (if the `opencode` CLI is installed):
 
-Restart OpenCode Desktop. You can also manage the plugin in **Settings › Extensions › Plugins**.
+  ```sh
+  opencode plugin add opencode-magic-context-gui@latest
+  ```
 
+- **Config file:** open your global OpenCode config and add the package to `plugins`, next to Magic Context.
+  The file is `~/.config/opencode/opencode.json` on macOS and Linux, and
+  `%USERPROFILE%\.config\opencode\opencode.json` on Windows (or `opencode.jsonc`, if that's what you have).
+
+  ```jsonc
+  {
+    "plugins": [
+      "@cortexkit/opencode-magic-context@latest",
+      "opencode-magic-context-gui@latest"
+    ]
+  }
+  ```
+
+**2. Restart OpenCode Desktop.** It downloads the plugin on startup. Open a session: the colored pill appears
+in the session header. Click it, or press `Mod+Shift+M`, to open the panel.
+
+`@latest` keeps the plugin up to date: OpenCode checks for new versions on startup and every 24 hours. A bare
+`opencode-magic-context-gui` stays on the version it first installed (`opencode plugin update` updates it).
+
+You can turn the plugin off or reload it in **Settings › Extensions › Plugins**. To remove it, delete the entry
+from `plugins`, or run `opencode plugin remove opencode-magic-context-gui@latest`.
 ### From source
 
 ```sh
