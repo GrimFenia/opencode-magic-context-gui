@@ -1,0 +1,27 @@
+name: Release
+
+# Publishes to npm when a GitHub release is published (tag it like v0.1.0, matching package.json).
+# Uses npm trusted publishing (OIDC), so no npm token is stored in the repo. One-time setup:
+# on npmjs.com > package settings > Trusted publishers, add this repository and workflow file `release.yml`.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest
+      - run: npm ci
+      # `prepack` runs typecheck, tests and the build, so dist/ is fresh in the tarball.
+      - run: npm publish --access public --provenance

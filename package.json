@@ -1,0 +1,64 @@
+{
+  "name": "opencode-magic-context-gui",
+  "version": "0.1.0",
+  "description": "Unofficial OpenCode Desktop plugin (not affiliated with CortexKit): Magic Context's colored context breakdown in the session header and a side panel",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-desktop",
+    "magic-context",
+    "unofficial",
+    "context",
+    "tokens"
+  ],
+  "license": "MIT",
+  "author": "GrimFenia",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GrimFenia/opencode-magic-context-gui.git"
+  },
+  "homepage": "https://github.com/GrimFenia/opencode-magic-context-gui#readme",
+  "bugs": {
+    "url": "https://github.com/GrimFenia/opencode-magic-context-gui/issues"
+  },
+  "type": "module",
+  "exports": {
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build",
+    "prepack": "npm run check"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "^2.4.4",
+    "effect": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    },
+    "effect": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@opencode/plugin": "^2.4.4",
+    "@types/node": "^22.0.0",
+    "effect": "4.1.0",
+    "solid-js": "^1.9.12",
+    "typescript": "^5.8.0",
+    "vite": "^7.0.0",
+    "vite-plugin-solid": "^2.11.0",
+    "vitest": "^3.0.0"
+  }
+}
