@@ -50,14 +50,51 @@ compartments, memories, Historian or execute threshold. This plugin adds:
   }
   ```
 
-**2. Restart OpenCode Desktop.** It downloads the plugin on startup. Open a session: the colored pill appears
-in the session header. Click it, or press `Mod+Shift+M`, to open the panel.
+**2. Restart OpenCode's server.** Desktop loads plugins from its background server, and that server installs
+new plugins in the background when it starts. Closing the Desktop window isn't always enough, because the
+server can keep running. Use one of these:
+
+- run `opencode service restart` (if the `opencode` CLI is installed), or
+- quit Desktop completely (including from the system tray / menu bar) and start it again.
+
+Then open a session: the colored pill appears in the session header. Click it, or press `Mod+Shift+M`, to
+open the panel. On the very first start the download can take a few seconds. If the pill isn't there yet, go to
+**Settings › Extensions › Plugins** and click **Reload** next to the plugin.
 
 `@latest` keeps the plugin up to date: OpenCode checks for new versions on startup and every 24 hours. A bare
 `opencode-magic-context-gui` stays on the version it first installed (`opencode plugin update` updates it).
 
 You can turn the plugin off or reload it in **Settings › Extensions › Plugins**. To remove it, delete the entry
 from `plugins`, or run `opencode plugin remove opencode-magic-context-gui@latest`.
+
+### Custom Magic Context storage location
+
+Most setups need no configuration. The plugin looks for Magic Context's data folder in this order:
+
+1. the `storageDir` plugin option (below),
+2. `$MAGIC_CONTEXT_STORAGE_DIR`, else `$XDG_DATA_HOME/cortexkit/magic-context`, as Magic Context itself does,
+3. the default, `~/.local/share/cortexkit/magic-context` (on Windows `%USERPROFILE%\.local\share\cortexkit\magic-context`).
+
+If you moved Magic Context's store with `MAGIC_CONTEXT_STORAGE_DIR` or `XDG_DATA_HOME`, Desktop may not see
+those variables. On macOS, apps started from the Dock or Finder don't read your shell profile, for example.
+In that case, tell the plugin where the store is, using the same absolute path Magic Context uses:
+
+```jsonc
+{
+  "plugins": [
+    "@cortexkit/opencode-magic-context@latest",
+    {
+      "package": "opencode-magic-context-gui@latest",
+      "options": { "storageDir": "/absolute/path/to/cortexkit/magic-context" }
+    }
+  ]
+}
+```
+
+The folder is the one that contains `context.db` and an `rpc` subfolder. Magic Context's own settings in
+`magic-context.jsonc` (models, thresholds, compaction on or off) need no changes here; the plugin shows
+whatever Magic Context reports.
+
 ### From source
 
 ```sh
@@ -88,8 +125,8 @@ Tool Defs. Pressure turns amber at 65% and red at 80%.
 The plugin is read-only and does not modify Magic Context.
 
 - Its main-process part finds Magic Context's local RPC server through the port files Magic Context writes
-  (`~/.local/share/cortexkit/magic-context/rpc/<project-hash>/port-*.json`, or `$XDG_DATA_HOME` /
-  `$MAGIC_CONTEXT_STORAGE_DIR` when set). It checks them with `GET /health` and reads
+  (`~/.local/share/cortexkit/magic-context/rpc/<project-hash>/port-*.json`, or under `$XDG_DATA_HOME` /
+  `$MAGIC_CONTEXT_STORAGE_DIR` / the `storageDir` option). It checks them with `GET /health` and reads
   `POST /rpc/sidebar-snapshot` over `127.0.0.1`. This is the same data the TUI sidebar shows.
 - It never connects to Magic Context's `/ws` endpoint, so it can't interfere with TUI dialogs and toasts.
   It never reads Magic Context's database and never starts other processes.
@@ -110,10 +147,23 @@ The plugin is read-only and does not modify Magic Context.
 
 ## Troubleshooting
 
-- **The pill says `MC · off`.** No Magic Context server was found for this session's folder. Check that Magic
-  Context is in `plugins` and that its TUI sidebar or `/ctx-status` works. Then click the pill and use **Retry**.
-- **No pill or panel at all.** Check **Settings › Extensions › Plugins** for a load error, and that your Desktop
-  is 2.4.3 or newer.
+- **No pill or panel at all.**
+  1. Restart the server as described in [Install](#install) step 2 (`opencode service restart`, or quit Desktop
+     completely), then wait a few seconds for the first download.
+  2. Open **Settings › Extensions › Plugins**. The plugin should be listed and switched on. If it shows an
+     error, click **Reload**.
+  3. Check that your Desktop is 2.4.3 or newer, and that the entry is in your **global** config
+     (`~/.config/opencode/opencode.json` or `.jsonc`), so it loads in every window. Desktop ignores the
+     terminal-only `cli.json`.
+- **The pill says `MC · off`.** The plugin is running, but found no Magic Context server for this session.
+  - Check that Magic Context works in this session: `/ctx-status` should answer. If Magic Context is
+    disabled (for example because of a conflicting context plugin, or setup isn't finished), the pill stays off.
+  - If you use `MAGIC_CONTEXT_STORAGE_DIR` or `XDG_DATA_HOME`, set the `storageDir` option
+    (see [Custom Magic Context storage location](#custom-magic-context-storage-location)).
+  - Then click the pill and use **Retry** in the panel.
+- **Session runs on a remote server, in WSL, or in a container.** The plugin reads Magic Context's port files
+  and connects over `127.0.0.1` from your desktop machine. That only works when Magic Context runs on the same
+  machine as Desktop. Other setups aren't supported yet.
 
 ## Related projects
 

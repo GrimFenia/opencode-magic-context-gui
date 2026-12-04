@@ -42,6 +42,8 @@ interface CachedSnapshot {
 
 export interface MagicContextBridgeOptions {
   storageDir?: string
+  /** Directories searched in order; overrides `storageDir`. */
+  storageDirs?: string[]
   healthTimeoutMs?: number
   rpcTimeoutMs?: number
   stickyTtlMs?: number
@@ -62,6 +64,38 @@ export function resolveStorageDir(
     return path.join(xdgDataHome, "cortexkit", "magic-context")
   }
   return path.join(homeDir, ".local", "share", "cortexkit", "magic-context")
+}
+
+/**
+ * Ordered, de-duplicated storage directories to search for RPC port files:
+ * 1. the plugin's `storageDir` option (absolute paths only),
+ * 2. what Magic Context itself would resolve from this process's environment,
+ * 3. the platform default (`~/.local/share/cortexkit/magic-context`).
+ * Desktop's main process may not see the environment the OpenCode server runs with
+ * (e.g. apps launched from the macOS Dock don't read shell profiles), so the default
+ * is always tried as a fallback, and the option covers fully custom locations.
+ */
+export function resolveStorageDirs(input: {
+  option?: unknown
+  env?: NodeJS.ProcessEnv
+  homeDir?: string
+} = {}): string[] {
+  const env = input.env ?? process.env
+  const homeDir = input.homeDir ?? os.homedir()
+  const candidates: string[] = []
+  if (typeof input.option === "string") {
+    const option = input.option.trim()
+    if (option && path.isAbsolute(option)) candidates.push(option)
+  }
+  candidates.push(resolveStorageDir(env, homeDir))
+  candidates.push(path.join(homeDir, ".local", "share", "cortexkit", "magic-context"))
+  const seen = new Set<string>()
+  return candidates.filter((dir) => {
+    const key = path.resolve(dir)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export function projectDirectoryKey(directory: string): string {
@@ -310,7 +344,7 @@ function setBounded<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): vo
 }
 
 export class MagicContextBridge {
-  private readonly storageDir: string
+  private readonly storageDirs: string[]
   private readonly healthTimeoutMs: number
   private readonly rpcTimeoutMs: number
   private readonly stickyTtlMs: number
@@ -321,7 +355,12 @@ export class MagicContextBridge {
   private readonly stickySnapshots = new Map<string, CachedSnapshot>()
 
   constructor(options: MagicContextBridgeOptions = {}) {
-    this.storageDir = options.storageDir ?? resolveStorageDir()
+    this.storageDirs =
+      options.storageDirs && options.storageDirs.length > 0
+        ? options.storageDirs
+        : options.storageDir
+          ? [options.storageDir]
+          : resolveStorageDirs()
     this.healthTimeoutMs = options.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS
     this.rpcTimeoutMs = options.rpcTimeoutMs ?? DEFAULT_RPC_TIMEOUT_MS
     this.stickyTtlMs = options.stickyTtlMs ?? DEFAULT_STICKY_TTL_MS
@@ -471,13 +510,16 @@ export class MagicContextBridge {
     sessionId: string,
     exclude?: RpcPortRecord,
   ): Promise<CachedEndpoint | null> {
-    const rpcRoot = path.join(this.storageDir, "rpc")
-    let subdirs: string[]
-    try {
-      subdirs = readdirSync(rpcRoot).map((name) => path.join(rpcRoot, name))
-    } catch {
-      return null
+    const subdirs: string[] = []
+    for (const storageDir of this.storageDirs) {
+      const rpcRoot = path.join(storageDir, "rpc")
+      try {
+        for (const name of readdirSync(rpcRoot)) subdirs.push(path.join(rpcRoot, name))
+      } catch {
+        // This storage dir has no rpc folder; try the next one.
+      }
     }
+    if (subdirs.length === 0) return null
 
     const candidates: RpcPortRecord[] = []
     const seen = new Set<string>()
@@ -504,9 +546,13 @@ export class MagicContextBridge {
   }
 
   private readDirectoryPortFiles(directory: string): RpcPortRecord[] {
-    const canonical = path.join(this.storageDir, "rpc", projectHash(directory, this.realpathFn))
-    const legacy = path.join(this.storageDir, "rpc", legacyProjectHash(directory))
-    const dirs = legacy === canonical ? [canonical] : [canonical, legacy]
+    const canonicalHash = projectHash(directory, this.realpathFn)
+    const legacyHash = legacyProjectHash(directory)
+    const dirs: string[] = []
+    for (const storageDir of this.storageDirs) {
+      dirs.push(path.join(storageDir, "rpc", canonicalHash))
+      if (legacyHash !== canonicalHash) dirs.push(path.join(storageDir, "rpc", legacyHash))
+    }
     const records: RpcPortRecord[] = []
     const seen = new Set<string>()
 

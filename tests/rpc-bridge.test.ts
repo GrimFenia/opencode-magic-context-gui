@@ -13,6 +13,7 @@ import {
   projectDirectoryKey,
   projectHash,
   resolveStorageDir,
+  resolveStorageDirs,
 } from "../src/gui/rpc-bridge"
 
 interface MockRpcServer {
@@ -151,6 +152,24 @@ describe("path canonicalization, storage dir, and port parsing", () => {
     expect(projectDirectoryKey("/srv/proj")).toBe("/srv/proj")
     expect(projectHash("/srv/proj/", (p) => p)).toBe(projectHash("/srv/proj", (p) => p))
     expect(resolveStorageDir({}, "/home/dev")).toBe("/home/dev/.local/share/cortexkit/magic-context")
+  })
+
+  it("lists storage dir candidates: plugin option, then env-resolved, then home default, deduped", () => {
+    const home = path.resolve("D:\\home")
+    const homeDefault = path.join(home, ".local", "share", "cortexkit", "magic-context")
+    const custom = path.resolve("D:\\mc-store")
+    const xdg = path.resolve("D:\\xdg")
+
+    expect(resolveStorageDirs({ env: {}, homeDir: home })).toEqual([homeDefault])
+    expect(resolveStorageDirs({ option: custom, env: { XDG_DATA_HOME: xdg }, homeDir: home })).toEqual([
+      custom,
+      path.join(xdg, "cortexkit", "magic-context"),
+      homeDefault,
+    ])
+    // Relative or non-string options are ignored; duplicates collapse.
+    expect(resolveStorageDirs({ option: "relative/dir", env: {}, homeDir: home })).toEqual([homeDefault])
+    expect(resolveStorageDirs({ option: 42, env: {}, homeDir: home })).toEqual([homeDefault])
+    expect(resolveStorageDirs({ option: homeDefault, env: {}, homeDir: home })).toEqual([homeDefault])
   })
 
   it("resolves storage dir in precedence order: absolute env -> XDG_DATA_HOME -> home default", () => {
@@ -494,6 +513,31 @@ describe("MagicContextBridge live RPC discovery, multi-server ownership, and sti
 
     const second = await bridge.getSidebarSnapshot("ses_1", projectDir)
     expect(second.status === "ok" && second.snapshot.inputTokens).toBe(22_000)
+  })
+
+  it("finds a server in a later storage dir candidate when the first has no port files", async () => {
+    const emptyStore = makeTempDir()
+    const realStore = makeTempDir()
+    const projectDir = makeTempDir()
+    const hashDir = path.join(realStore, "rpc", projectHash(projectDir))
+    mkdirSync(hashDir, { recursive: true })
+    const server = await startMockServer({
+      pid: 8001,
+      instanceId: "z",
+      token: "tok-z",
+      onRpc: (method) => {
+        if (method === "session-owner") return { body: { owner: true } }
+        return { body: makeRawSnapshot({ inputTokens: 44_000 }) }
+      },
+    })
+    writeFileSync(
+      path.join(hashDir, "port-8001-z.json"),
+      JSON.stringify({ port: server.port, pid: server.pid, started_at: 1, token: server.token, instance_id: server.instanceId }),
+    )
+
+    const bridge = new MagicContextBridge({ storageDirs: [emptyStore, realStore] })
+    const res = await bridge.getSidebarSnapshot("ses_1", projectDir)
+    expect(res.status === "ok" && res.snapshot.inputTokens).toBe(44_000)
   })
 
   it("sticky fallback never replays an active recompProgress as live", async () => {
