@@ -8,11 +8,11 @@ RPC server over loopback HTTP.
 
 The following parts are adapted from Magic Context (https://github.com/cortexkit/magic-context):
 
-- `src/gui/format.ts`: the user-facing failure messages and codes (`MC-…`), adapted from
+- `src/core/format.ts`: the user-facing failure messages and codes (`MC-…`), adapted from
   `src/shared/user-facing-codes.ts`, and the sidebar formatting rules from `src/tui/slots/sidebar-content.tsx`.
-- `src/gui/rpc-bridge.ts`: the project-directory normalization/hashing and RPC port-file discovery
+- `src/server/rpc-bridge.ts`: the project-directory normalization/hashing and RPC port-file discovery
   rules, re-implemented to match `src/shared/project-directory-key.ts`, `rpc-utils.ts` and `rpc-client.ts`.
-- `src/gui/palette.ts`: the 9-category color palette of the TUI sidebar.
+- `src/core/palette.ts`: the 9-category color palette of the TUI sidebar.
 
 Magic Context is licensed under the MIT License:
 
@@ -42,5 +42,5 @@ SOFTWARE.
 
 ## Bundled code
 
-The published bundle (`dist/gui-experimental.cjs`) contains only this project's code. `effect`,
-`solid-js` and `@opencode/plugin` are provided by OpenCode Desktop at runtime and are not bundled.
+The published package (`dist/server.js` and the `gui/` folder) contains only this project's code. OpenCode's
+plugin libraries are provided by OpenCode at runtime and are not bundled.

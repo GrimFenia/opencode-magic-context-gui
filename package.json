@@ -1,6 +1,6 @@
 {
   "name": "opencode-magic-context-gui",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Unofficial OpenCode Desktop plugin (not affiliated with CortexKit): Magic Context's colored context breakdown in the session header and a side panel",
   "keywords": [
     "opencode",
@@ -23,42 +23,40 @@
   },
   "type": "module",
   "exports": {
-    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./server": "./dist/server.js",
+    "./gui-experimental": "./gui/plugin.toml",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "gui",
+    "!gui/tsconfig.json",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit && tsc -p gui",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test && npm run build",
-    "prepack": "npm run check"
+    "check": "npm run build && npm run typecheck && npm test",
+    "prepack": "npm run check",
+    "build:server": "node scripts/build.mjs server",
+    "build:core": "node scripts/build.mjs core"
   },
   "peerDependencies": {
-    "@opencode/plugin": "^2.4.4",
-    "effect": "^4.0.0"
+    "@opencode/plugin": "^2.6.1"
   },
   "peerDependenciesMeta": {
     "@opencode/plugin": {
       "optional": true
-    },
-    "effect": {
-      "optional": true
     }
   },
   "devDependencies": {
-    "@opencode/plugin": "^2.4.4",
+    "@opencode/plugin": "^2.6.1",
     "@types/node": "^22.0.0",
-    "effect": "4.1.0",
-    "solid-js": "^1.9.12",
+    "esbuild": "^0.28.2",
     "typescript": "^5.8.0",
-    "vite": "^7.0.0",
-    "vite-plugin-solid": "^2.11.0",
     "vitest": "^3.0.0"
   }
 }

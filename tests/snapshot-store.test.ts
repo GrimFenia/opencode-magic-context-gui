@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { createSnapshotStore, type SessionTarget } from "../src/gui/snapshot-store"
-import type { SidebarSnapshot, SnapshotRpcResult } from "../src/gui/types"
+import { createSnapshotStore, type SessionTarget } from "../src/core/snapshot-store"
+import type { SidebarSnapshot, SnapshotRpcResult } from "../src/core/types"
 
 function makeSnapshot(overrides: Partial<SidebarSnapshot> = {}): SidebarSnapshot {
   return {
@@ -61,6 +61,86 @@ afterEach(() => {
 })
 
 describe("createSnapshotStore", () => {
+  async function runSequence(results: SnapshotRpcResult[]) {
+    const fetcher = vi.fn(async () => results.shift() as SnapshotRpcResult)
+    const store = createSnapshotStore({ fetcher, idlePollMs: 60_000 })
+    return {
+      store,
+      next: () => store.refresh(TARGET_A, { force: true }),
+    }
+  }
+  const OK_A = (): SnapshotRpcResult => ({ status: "ok", snapshot: makeSnapshot({ sessionId: "ses_A" }) })
+
+  it("marks the kept snapshot stale on a transient 'server part starting'", async () => {
+    const { store, next } = await runSequence([
+      OK_A(),
+      { status: "unavailable", reason: "rpc_error", message: "server part starting" },
+    ])
+    await next()
+    expect(store.get(TARGET_A.key).stale).toBe(false)
+    await next()
+    const entry = store.get(TARGET_A.key)
+    expect(entry.snapshot).not.toBeNull()
+    expect(entry.stale).toBe(true)
+    expect(entry.message).toBe("server part starting")
+    store.dispose()
+  })
+
+  it("marks the kept snapshot stale on a persistent HTTP error and clears it on the next ok fetch", async () => {
+    const { store, next } = await runSequence([
+      OK_A(),
+      { status: "unavailable", reason: "rpc_error", message: "HTTP 403: forbidden" },
+      OK_A(),
+    ])
+    await next()
+    await next()
+    const stale = store.get(TARGET_A.key)
+    expect(stale.snapshot).not.toBeNull()
+    expect(stale.stale).toBe(true)
+    expect(stale.message).toBe("HTTP 403: forbidden")
+    await next()
+    const fresh = store.get(TARGET_A.key)
+    expect(fresh.stale).toBe(false)
+    expect(fresh.message).toBeUndefined()
+    expect(fresh.status).toBe("ok")
+    store.dispose()
+  })
+
+  it("marks the kept snapshot stale when the fetcher rejects, and clears it on the next ok fetch", async () => {
+    let call = 0
+    const fetcher = vi.fn(async (): Promise<SnapshotRpcResult> => {
+      call += 1
+      if (call === 2) throw new Error("ipc exploded")
+      return OK_A()
+    })
+    const store = createSnapshotStore({ fetcher, idlePollMs: 60_000 })
+    await store.refresh(TARGET_A, { force: true })
+    await store.refresh(TARGET_A, { force: true })
+    const stale = store.get(TARGET_A.key)
+    expect(stale.snapshot).not.toBeNull()
+    expect(stale.stale).toBe(true)
+    expect(stale.message).toBe("ipc exploded")
+    await store.refresh(TARGET_A, { force: true })
+    const fresh = store.get(TARGET_A.key)
+    expect(fresh).toMatchObject({ stale: false, status: "ok" })
+    expect(fresh.message).toBeUndefined()
+    store.dispose()
+  })
+
+  it("is not stale when there is no kept snapshot, and not_running clears the snapshot", async () => {
+    const { store, next } = await runSequence([
+      { status: "unavailable", reason: "rpc_error", message: "HTTP 403: forbidden" },
+      OK_A(),
+      { status: "unavailable", reason: "not_running", message: "idle" },
+    ])
+    await next()
+    expect(store.get(TARGET_A.key)).toMatchObject({ status: "unavailable", snapshot: null, stale: false })
+    await next()
+    await next()
+    expect(store.get(TARGET_A.key)).toMatchObject({ status: "unavailable", snapshot: null, stale: false })
+    store.dispose()
+  })
+
   it("collapses debounced scheduleRefresh bursts into one fetch", async () => {
     const fetcher = vi.fn(async (): Promise<SnapshotRpcResult> => ({
       status: "ok",

@@ -1,0 +1,12 @@
+id = "magic-context-gui"
+name = "Magic Context (unofficial)"
+version = "0.2.0"
+contract = "1.21"
+description = "Unofficial: Magic Context's context overview in the session header and a side panel"
+capabilities = ["server-write"]
+license = "MIT"
+homepage = "https://github.com/GrimFenia/opencode-magic-context-gui"
+
+[[stores]]
+name = "compact"
+scope = "global"

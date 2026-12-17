@@ -4,6 +4,8 @@
 > project, nor by OpenCode. Please report problems [here](https://github.com/GrimFenia/opencode-magic-context-gui/issues),
 > not to the Magic Context issue tracker.
 
+On OpenCode Desktop 2.5 or older, pin `opencode-magic-context-gui@0.1.2`; 0.2.0+ needs Desktop 2.6.0+.
+
 An unofficial Desktop view of [Magic Context](https://github.com/cortexkit/magic-context)'s colored context overview,
 inside **OpenCode Desktop**.
 
@@ -22,7 +24,7 @@ compartments, memories, Historian or execute threshold. This plugin adds:
 
 ## Requirements
 
-- OpenCode Desktop **2.4.3 or newer** (uses the experimental GUI plugin API, `./gui-experimental`).
+- OpenCode Desktop **2.6.0 or newer** (uses its Psychoscript GUI plugin API).
 - [`@cortexkit/opencode-magic-context`](https://github.com/cortexkit/magic-context) installed and enabled.
   Tested with 0.49.x.
 - Windows, macOS or Linux.
@@ -57,9 +59,14 @@ server can keep running. Use one of these:
 - run `opencode service restart` (if the `opencode` CLI is installed), or
 - quit Desktop completely (including from the system tray / menu bar) and start it again.
 
-Then open a session: the colored pill appears in the session header. Click it, or press `Mod+Shift+M`, to
-open the panel. On the very first start the download can take a few seconds. If the pill isn't there yet, go to
-**Settings › Extensions › Plugins** and click **Reload** next to the plugin.
+**3. Approve the permission.** Desktop asks once to enable the plugin and lists the `server-write` permission
+it needs to talk to its own server part: approve it. Desktop asks again after each plugin update, because the
+approval covers the plugin's files as they are.
+
+Then open a session: the colored pill appears in the session header. Click it, or press `Mod+Alt+M`
+(`Ctrl+Alt+M` on Windows and Linux, `⌘⌥M` on macOS), to open the panel. On the very first start the download
+can take a few seconds. If the pill isn't there yet, go to **Settings › Extensions › Plugins** and click
+**Reload** next to the plugin.
 
 `@latest` keeps the plugin up to date: OpenCode checks for new versions on startup and every 24 hours. A bare
 `opencode-magic-context-gui` stays on the version it first installed (`opencode plugin update` updates it).
@@ -85,11 +92,14 @@ In that case, tell the plugin where the store is, using the same absolute path M
     "@cortexkit/opencode-magic-context@latest",
     {
       "package": "opencode-magic-context-gui@latest",
-      "options": { "storageDir": "/absolute/path/to/cortexkit/magic-context" }
+      "options": { "storageDir": "/srv/mc/cortexkit/magic-context" }
     }
   ]
 }
 ```
+
+Use this `{ "package", "options" }` form: the older tuple form `["name", { ... }]` is skipped as malformed in
+OpenCode 2.6.
 
 The folder is the one that contains `context.db` and an `rpc` subfolder. Magic Context's own settings in
 `magic-context.jsonc` (models, thresholds, compaction on or off) need no changes here; the plugin shows
@@ -106,38 +116,44 @@ npm run build
 
 Then add the absolute path of the cloned folder to `plugins`, for example
 `"/home/you/src/opencode-magic-context-gui"` or `"C:\\src\\opencode-magic-context-gui"`.
-Desktop reloads the plugin each time you rebuild.
+The GUI part reloads each time you rebuild. Changes to the server part need **Reload** in
+**Settings › Extensions › Plugins** or `opencode service restart`.
 
 ## Use
 
 | Where | What |
 |---|---|
 | Session header pill | Glance at pressure and composition. Hover for a summary. Click to toggle the panel. |
-| `Mod+Shift+M` (Cmd on macOS, Ctrl elsewhere) | **Toggle Magic Context** command. You can rebind it in Settings › Shortcuts. |
+| `Mod+Alt+M` (`⌘⌥M` on macOS, `Ctrl+Alt+M` elsewhere) | **Toggle Magic Context** command. You can rebind it in Settings › Shortcuts. |
 | Side panel `+` menu | **Magic Context** opens the panel tab. |
 | Panel header | Switch between compact and expanded views, or refresh now. |
 
 Colors match the TUI: System, Docs, Compartments, Facts, Memories, User Profile, Conversation, Tool Calls,
-Tool Defs. Pressure turns amber at 65% and red at 80%.
+Tool Defs. Pressure turns amber at 65% and red at 80%. After a temporary error the panel keeps the last numbers
+and shows a "stale" notice.
 
 ## How it works
 
 The plugin is read-only and does not modify Magic Context.
 
-- Its main-process part finds Magic Context's local RPC server through the port files Magic Context writes
+- The **server part** (`dist/server.js`, loaded by OpenCode's background server) finds Magic Context's local RPC
+  server through the port files Magic Context writes
   (`~/.local/share/cortexkit/magic-context/rpc/<project-hash>/port-*.json`, or under `$XDG_DATA_HOME` /
   `$MAGIC_CONTEXT_STORAGE_DIR` / the `storageDir` option). It checks them with `GET /health` and reads
-  `POST /rpc/sidebar-snapshot` over `127.0.0.1`. This is the same data the TUI sidebar shows.
+  `POST /rpc/sidebar-snapshot` over `127.0.0.1`. This is the same data the TUI sidebar shows. It exposes the
+  result as the RPC `magic-context-gui.getSidebarSnapshot`.
+- The **GUI part** (the `gui/` folder) draws the header pill and side panel in Desktop. It calls that RPC through
+  `Server.RpcAsync`, which is why it needs the `server-write` permission.
 - It never connects to Magic Context's `/ws` endpoint, so it can't interfere with TUI dialogs and toasts.
   It never reads Magic Context's database and never starts other processes.
 - It refreshes after messages and status changes, every 1.2s while a recompaction runs, and every 5s while the
-  window is visible. The last good snapshot is kept for up to 5 minutes, so the bar doesn't blank out on
-  short errors.
+  window is visible. After an error the panel keeps the last good numbers and marks them stale, so the bar
+  doesn't blank out.
 - Nothing leaves your machine.
 
 ## Limitations
 
-- **Experimental host API.** OpenCode Desktop's GUI plugin API may change between releases.
+- **New host API.** OpenCode Desktop's Psychoscript GUI plugin API may change between releases.
 - **Internal Magic Context interface.** The RPC methods and port-file layout are internal to Magic Context, not
   a public API. A Magic Context update could break the plugin until it is updated here. Please open an issue if
   that happens.
@@ -152,9 +168,12 @@ The plugin is read-only and does not modify Magic Context.
      completely), then wait a few seconds for the first download.
   2. Open **Settings › Extensions › Plugins**. The plugin should be listed and switched on. If it shows an
      error, click **Reload**.
-  3. Check that your Desktop is 2.4.3 or newer, and that the entry is in your **global** config
+  3. Check that your Desktop is 2.6.0 or newer, and that the entry is in your **global** config
      (`~/.config/opencode/opencode.json` or `.jsonc`), so it loads in every window. Desktop ignores the
      terminal-only `cli.json`.
+- **Declined the permission prompt.** Without `server-write` the GUI can't reach the plugin's server part, so no
+  data shows. Open **Settings › Extensions › Plugins**, click **Reload** and approve the prompt when it appears.
+- **Still on Desktop 2.5 or older.** Use `opencode-magic-context-gui@0.1.2`; 0.2.0+ needs Desktop 2.6.0+.
 - **The pill says `MC · off`.** The plugin is running, but found no Magic Context server for this session.
   - Check that Magic Context works in this session: `/ctx-status` should answer. If Magic Context is
     disabled (for example because of a conflicting context plugin, or setup isn't finished), the pill stays off.
@@ -177,12 +196,15 @@ The plugin is read-only and does not modify Magic Context.
 
 ```sh
 npm install
-npm run check      # typecheck + tests + build
+npm run check      # build + typecheck + tests
 npm test           # vitest
-npm run build      # dist/gui-experimental.cjs
+npm run build      # dist/server.js (+ gui/lib)
 ```
 
-Point `plugins` at your checkout to try changes live. Desktop reloads the GUI on every rebuild.
+`npm run typecheck` on its own needs one `npm run build` first, because `gui/lib/core.js` is generated.
+
+Point `plugins` at your checkout to try changes live. The GUI part reloads on every rebuild; server-part
+changes need **Reload** or `opencode service restart`.
 
 ### Releasing
 

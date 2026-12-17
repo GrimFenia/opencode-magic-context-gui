@@ -8,15 +8,15 @@ import {
   pausedRecompReason,
   relativeTime,
   renderUserFacingFailure,
-} from "../src/gui/format"
+} from "../src/core/format"
 import {
   CATEGORY_COLORS,
   LIGHT_LABEL_COLORS,
   buildBarSegments,
   buildTokenSegments,
   pressureTone,
-} from "../src/gui/palette"
-import type { SidebarSnapshot } from "../src/gui/types"
+} from "../src/core/palette"
+import type { SidebarSnapshot } from "../src/core/types"
 
 function makeSnapshot(overrides: Partial<SidebarSnapshot> = {}): SidebarSnapshot {
   return {

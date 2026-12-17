@@ -11,7 +11,7 @@ import type {
   SidebarSnapshot,
   SnapshotRpcResult,
   TailHygiene,
-} from "./types"
+} from "../core/types"
 
 const DEFAULT_HEALTH_TIMEOUT_MS = 800
 const DEFAULT_RPC_TIMEOUT_MS = 3_000

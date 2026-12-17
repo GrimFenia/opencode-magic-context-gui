@@ -19,6 +19,8 @@ export interface SessionSnapshotEntry {
   reason?: SnapshotUnavailableReason
   /** Human-readable detail for unavailable/transient errors. */
   message?: string
+  /** True while showing a kept snapshot after an rpc_error; cleared by the next successful fetch. */
+  stale: boolean
   /** True while a fetch for this session is in flight. */
   loading: boolean
   /** Epoch ms of the last applied response. */
@@ -63,6 +65,7 @@ export interface SnapshotStore {
 const EMPTY_ENTRY: SessionSnapshotEntry = Object.freeze({
   status: "idle",
   snapshot: null,
+  stale: false,
   loading: false,
   updatedAt: null,
 }) as SessionSnapshotEntry
@@ -70,6 +73,7 @@ const EMPTY_ENTRY: SessionSnapshotEntry = Object.freeze({
 const REMOTE_ENTRY: SessionSnapshotEntry = Object.freeze({
   status: "remote",
   snapshot: null,
+  stale: false,
   loading: false,
   updatedAt: null,
 }) as SessionSnapshotEntry
@@ -275,7 +279,7 @@ export function createSnapshotStore(options: SnapshotStoreOptions): SnapshotStor
         return
       }
       const snapshot = applyRecompOk(key, result.snapshot)
-      setEntry(key, { status: "ok", snapshot, loading: false, updatedAt: now })
+      setEntry(key, { status: "ok", snapshot, stale: false, loading: false, updatedAt: now })
       return
     }
 
@@ -290,12 +294,19 @@ export function createSnapshotStore(options: SnapshotStoreOptions): SnapshotStor
       return
     }
 
+    if (result && result.status === "unavailable" && result.reason === "rpc_error" && prev.snapshot) {
+      // Transient RPC failure (e.g. server part starting): keep the last good snapshot.
+      setEntry(key, { ...prev, stale: true, loading: false, message: result.message })
+      return
+    }
+
     if (result && result.status === "unavailable") {
       setEntry(key, {
         status: "unavailable",
         snapshot: null,
         reason: result.reason,
         message: result.message,
+        stale: false,
         loading: false,
         updatedAt: now,
       })
@@ -304,13 +315,14 @@ export function createSnapshotStore(options: SnapshotStoreOptions): SnapshotStor
 
     // Rejected IPC call outside a recomp: keep a previous snapshot if we have one.
     if (prev.snapshot) {
-      setEntry(key, { ...prev, loading: false, message: failure ?? undefined })
+      setEntry(key, { ...prev, stale: true, loading: false, message: failure ?? undefined })
     } else {
       setEntry(key, {
         status: "unavailable",
         snapshot: null,
         reason: "rpc_error",
         message: failure ?? "Unknown error",
+        stale: false,
         loading: false,
         updatedAt: now,
       })

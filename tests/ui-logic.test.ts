@@ -4,9 +4,9 @@ import {
   collectWarnings,
   recompView,
   resolveAvailability,
-} from "../src/gui/view-model"
-import type { SessionSnapshotEntry } from "../src/gui/snapshot-store"
-import type { SidebarSnapshot } from "../src/gui/types"
+} from "../src/core/view-model"
+import type { SessionSnapshotEntry } from "../src/core/snapshot-store"
+import type { SidebarSnapshot } from "../src/core/types"
 
 function makeSnapshot(overrides: Partial<SidebarSnapshot> = {}): SidebarSnapshot {
   return {
@@ -38,7 +38,7 @@ function makeSnapshot(overrides: Partial<SidebarSnapshot> = {}): SidebarSnapshot
 }
 
 function entry(overrides: Partial<SessionSnapshotEntry> = {}): SessionSnapshotEntry {
-  return { status: "ok", snapshot: makeSnapshot(), loading: false, updatedAt: 1, ...overrides }
+  return { status: "ok", snapshot: makeSnapshot(), stale: false, loading: false, updatedAt: 1, ...overrides }
 }
 
 describe("resolveAvailability", () => {

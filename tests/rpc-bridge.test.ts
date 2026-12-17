@@ -14,7 +14,7 @@ import {
   projectHash,
   resolveStorageDir,
   resolveStorageDirs,
-} from "../src/gui/rpc-bridge"
+} from "../src/server/rpc-bridge"
 
 interface MockRpcServer {
   port: number
