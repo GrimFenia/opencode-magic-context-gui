@@ -17,7 +17,10 @@ describe("package wiring", () => {
 
   it("npm pack contents", () => {
     const out = execSync("npm pack --dry-run --json --ignore-scripts", { cwd: repoRoot, encoding: "utf8" })
-    const files: string[] = JSON.parse(out)[0].files.map((f: { path: string }) => f.path.replace(/\\/g, "/"))
+    // npm 11 prints an array of results; npm 12 prints an object keyed by package name.
+    const parsed = JSON.parse(out)
+    const result = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0]
+    const files: string[] = (result as { files: { path: string }[] }).files.map((f) => f.path.replace(/\\/g, "/"))
     for (const f of ["gui/plugin.toml", "gui/init.js", "gui/lib/core.js", "gui/lib/package.json", "dist/server.js"]) {
       expect(files).toContain(f)
     }
